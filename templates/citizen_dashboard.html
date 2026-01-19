@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Citizen Dashboard - NMCG Web GIS</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        h2 {
+            color: #333;
+            text-align: center;
+        }
+        .dashboard {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .nav-links {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+        .nav-links a {
+            padding: 10px 20px;
+            background-color: #4CAF50;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        .nav-links a:hover {
+            background-color: #45a049;
+        }
+        #map {
+            height: 500px;
+            width: 100%;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        .error, .success {
+            text-align: center;
+        }
+        .error { color: red; }
+        .success { color: green; }
+        /* WCAG compliance: high contrast, focus styles */
+        a:focus, button:focus {
+            outline: 3px solid #0078d4;
+        }
+        @media (max-width: 600px) {
+            .nav-links {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h2>Citizen Dashboard</h2>
+    <p>Welcome, {{ user.username }}!</p>
+    {% if messages %}
+        <ul>
+            {% for message in messages %}
+                <li class="{{ message.tags }}">{{ message }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    <div class="dashboard">
+        <div class="nav-links">
+            <a href="{% url 'basic_map_view' %}" aria-label="View public GIS map">View Public Map</a>
+            <a href="{% url 'profile' %}" aria-label="Manage your profile">Profile</a>
+            <a href="{% url 'logout' %}" aria-label="Log out of the system">Logout</a>
+        </div>
+        <div id="map" role="region" aria-label="Public GIS Map"></div>
+    </div>
+    <script>
+        // Initialize Leaflet map
+        var map = L.map('map').setView([28.61, 77.23], 13); // Default: Delhi coordinates
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        // Example: Add public points only (replace with backend data)
+        var points = [
+            { lat: 28.61, lng: 77.23, name: "Public Point 1" }
+        ];
+        points.forEach(function(point) {
+            L.marker([point.lat, point.lng]).addTo(map)
+                .bindPopup(point.name);
+        });
+
+        // Voice command support (Web Speech API)
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+            recognition.lang = 'en-US';
+            recognition.onresult = function(event) {
+                const command = event.results[0][0].transcript.toLowerCase();
+                if (command.includes('zoom in')) {
+                    map.zoomIn();
+                } else if (command.includes('zoom out')) {
+                    map.zoomOut();
+                } else if (command.includes('pan left')) {
+                    map.panBy([-100, 0]);
+                } else if (command.includes('pan right')) {
+                    map.panBy([100, 0]);
+                }
+            };
+            recognition.start();
+        }
+    </script>
+</body>
+</html>

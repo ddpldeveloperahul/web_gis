@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Publisher Dashboard - NMCG Web GIS</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f4f4f4; }
+        h2 { color: #333; text-align: center; }
+        .nav-links { display: flex; gap: 10px; justify-content: center; }
+        a { padding: 8px; background-color: #4CAF50; color: white; text-decoration: none; border-radius: 5px; }
+        a:hover { background-color: #45a049; }
+        a:focus { outline: 3px solid #0078d4; }
+    </style>
+</head>
+<body>
+    <h2>Publisher Dashboard</h2>
+    <p>Welcome, {{ user.username }}!</p>
+    <div class="nav-links">
+        <a href="{% url 'map_view' %}">View for Vector Data</a>
+        <a href="{% url 'rasterdata' %}">View for Raster Data</a>
+        <a href="{% url 'logout' %}">Logout</a>
+    </div>
+</body>
+</html>

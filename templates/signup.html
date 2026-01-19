@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Signup - NMCG Web GIS</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f4f4f4; }
+        h2 { color: #333; text-align: center; }
+        .error { color: red; }
+        .success { color: green; }
+        form { display: flex; flex-direction: column; gap: 10px; }
+        label { font-weight: bold; }
+        input, select, button { padding: 8px; font-size: 16px; }
+        button { background-color: #4CAF50; color: white; border: none; cursor: pointer; }
+        button:hover { background-color: #45a049; }
+        .honeypot { display: none; }
+        input:focus, select:focus, button:focus { outline: 3px solid #0078d4; }
+    </style>
+</head>
+<body>
+    <h2>Signup</h2>
+    {% if messages %}
+        <ul>
+            {% for message in messages %}
+                <li class="{{ message.tags }}">{{ message }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    <form method="post">
+        {% csrf_token %}
+        <label for="username">Username:</label>
+        <input type="text" name="username" required>
+        <label for="email">Email:</label>
+        <input type="email" name="email" required>
+        <label for="password">Password:</label>
+        <input type="password" name="password" required>
+        <label for="user_type">User Type:</label>
+        <select name="user_type" required>
+            <option value="publisher">Publisher</option>
+            <option value="consumer">Consumer</option>
+            <option value="citizen">Citizen</option>
+        </select>
+        <input type="text" name="honeypot" class="honeypot" tabindex="-1" autocomplete="off">
+        <button type="submit">Sign Up</button>
+    </form>
+    <p>Already have an account? <a href="{% url 'login' %}">Login</a></p>
+</body>
+</html>

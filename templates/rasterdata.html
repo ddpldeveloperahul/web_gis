@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Raster Manager</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f6f8;
+        }
+
+        h2 {
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+
+        .card {
+            background-color: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        form label {
+            font-weight: bold;
+        }
+
+        input[type="text"], input[type="file"], select {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            margin-bottom: 15px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            box-sizing: border-box;
+        }
+
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-right: 10px;
+            transition: background-color 0.3s ease;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        #map {
+            height: 500px;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        #controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        select {
+            max-width: 300px;
+        }
+
+        p.error {
+            color: red;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="card">
+        <h2>Upload Raster Layer</h2>
+
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% endif %}
+
+        <form id="uploadForm" method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+            <label>Name:</label>
+            <input type="text" name="name" placeholder="Enter layer name" required>
+
+            <label>Raster File:</label>
+            <input type="file" name="raster_file" accept=".tif,.tiff" required>
+
+            <button type="submit">Upload</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Raster Controls</h2>
+        <div id="controls">
+            <select id="rasterDropdown">
+                <option value="">-- Select Raster --</option>
+            </select>
+            <button id="downloadBtn" style="display:none;">Download</button>
+            <button id="clipBtn" style="display:none;">Clip</button>
+        </div>
+        <div id="map"></div>
+    </div>
+</div>
+
+<script>
+    const map = L.map('map').setView([20, 78], 5); // default India view
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+
+    let currentLayer;
+    let selectedRasterId = null;
+    let clipBounds = null;
+
+    const dropdown = document.getElementById('rasterDropdown');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const clipBtn = document.getElementById('clipBtn');
+
+    // Draw control
+    const drawnItems = new L.FeatureGroup();
+    map.addLayer(drawnItems);
+    const drawControl = new L.Control.Draw({
+        draw: { polygon:false, polyline:false, circle:false, marker:false, circlemarker:false, rectangle:true },
+        edit: { featureGroup: drawnItems }
+    });
+    map.addControl(drawControl);
+
+    map.on(L.Draw.Event.CREATED, function(event) {
+        const layer = event.layer;
+        drawnItems.clearLayers();
+        drawnItems.addLayer(layer);
+        clipBounds = layer.getBounds();
+        clipBtn.style.display = selectedRasterId ? "inline-block" : "none";
+    });
+
+    // Load rasters for dropdown
+    function loadRasters() {
+        fetch('/rasters/')
+            .then(res => res.json())
+            .then(data => {
+                dropdown.innerHTML = '<option value="">-- Select Raster --</option>';
+                data.forEach(raster => {
+                    const option = document.createElement('option');
+                    option.value = JSON.stringify(raster);
+                    option.text = raster.name;
+                    dropdown.add(option);
+                });
+            });
+    }
+    loadRasters();
+
+    // Handle raster selection
+    dropdown.addEventListener('change', function() {
+        if(currentLayer) map.removeLayer(currentLayer);
+        if(!this.value) {
+            downloadBtn.style.display = clipBtn.style.display = "none";
+            selectedRasterId = null;
+            return;
+        }
+        const raster = JSON.parse(this.value);
+        const bounds = [[raster.bounds[1], raster.bounds[0]], [raster.bounds[3], raster.bounds[2]]];
+        currentLayer = L.imageOverlay(raster.url, bounds).addTo(map);
+        map.fitBounds(bounds);
+        selectedRasterId = raster.id;
+        downloadBtn.style.display = "inline-block";
+        clipBtn.style.display = clipBounds ? "inline-block" : "none";
+    });
+
+    // Download raster
+    downloadBtn.addEventListener('click', function() {
+        if(selectedRasterId) window.location.href = `/download/${selectedRasterId}/`;
+    });
+
+    // Clip raster
+    clipBtn.addEventListener('click', function() {
+        if(!selectedRasterId || !clipBounds) return;
+        fetch(`/clip/${selectedRasterId}/`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": '{{ csrf_token }}' },
+            body: JSON.stringify({
+                xmin: clipBounds.getWest(),
+                ymin: clipBounds.getSouth(),
+                xmax: clipBounds.getEast(),
+                ymax: clipBounds.getNorth()
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            alert("Raster clipped! You can download it now.");
+            window.open(data.url, "_blank");
+        });
+    });
+
+    // Upload form AJAX
+    document.getElementById('uploadForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const formData = new FormData(this);
+        fetch("", { method:"POST", body:formData })
+            .then(res => res.text())
+            .then(html => {
+                alert("Raster uploaded successfully!");
+                loadRasters();
+                this.reset();
+            });
+    });
+</script>
+</body>
+</html>
